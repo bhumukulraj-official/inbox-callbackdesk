@@ -1,41 +1,50 @@
 # Architecture — CallbackDesk
 
-Status: approved minimal design. No source code, migrations or runtime behavior is claimed to exist.
+Status: proposed minimal design for the ₹35,000 bounded pilot. No source code, migrations or runtime behavior is claimed to exist. Explicit decisions are in `ADR.md`.
 
 ## Deployment shape and modules
-**Next.js full-stack application with server-side domain modules.** Prefer one deployable business backend to keep the ₹35,000 envelope realistic. Preview stack: `Next.js, Node.js, PostgreSQL`. Select maintained supported versions during implementation. Build the client preview without a language, speech, vision, or image model. Seeded data must be enough to click through F1–F4 without a provider account.
 
-Modules: identity/configuration → missed call, booking, appointment. UI requests pass through server-side validation and domain permissions before database writes or provider calls. For a worker-only tool, configuration uses an operator-only file/environment, not unnecessary registration screens.
+**One Next.js full-stack application with server-side domain modules and a small provider worker.** Modules: operator identity/clinic configuration → verified missed-call intake/import → lead/booking token → message preview/approval → queued WhatsApp send/status → public slot selection → transactional appointment/confirmation → CSV/ICS export → audit/error handling. Server-side validation and clinic-scope authorization run before every write or provider call.
 
-Data flow: authorized input → validation/limits → persist minimal record → apply domain logic → human review where required → authorized external action/export → persisted outcome. Slow external operations use a bounded job table/worker where necessary. Start with cron or Postgres-backed job records; add Redis/BullMQ only if workflow concurrency/retry demands justify the extra service (the workflow-builder idea may warrant it after measurement).
+Data flow: verified event/import → deduplicated lead → operator-approved message → idempotent outbound job → provider status → signed visitor booking link → transactional slot/appointment → export. Provider work is queued with bounded retries; slot booking is synchronous and transactional. A provider failure leaves visible retryable state and never a false success.
 
-## Conceptual data model
-- `MissedCall(callerPhone,at,status)`
-- `MessagePreview(callId,body,bookingPath)`
-- `Appointment(slotId,patientContact,status)`
-- `Slot(startsAt,capacity)`
-- Add stable IDs, created/updated timestamps and owner/business scope to persisted entities; keep personal fields only when required.
-- Job/Event when asynchronous: id, sourceEventId (unique per provider), entityId, state, attempts, nextAttemptAt and sanitized lastError. Replaying the same event must not duplicate an external effect.
-- AuditEntry: actor, action, resource, timestamp, outcome; redact tokens and sensitive bodies.
+## Conceptual data model and access
 
-Storage proposal: **PostgreSQL for business records and job/event state**. Objects are private by default and referenced by key; downloads require authorized expiring links. DB foreign keys and indexes are to be implemented after entity/volume approval, not presumed present. Enforce relationship ownership and unique provider IDs. Store financial values as integer paise with currency; choose exact decimal arithmetic for rates/quantities, and define rounding before invoice/royalty/calorie-independent calculations.
+- `MissedCall(id,businessId,callerPhone,at,sourceEventId,status,bookingTokenHash)` — Operator read; worker/import create. Unique business + source event ID.
+- `MessagePreview(id,callId,templateVersion,body,bookingPath,createdBy)` — Operator read/create; worker read. Contains no secret token in logs.
+- `OutboundMessage(id,callId,previewId,idempotencyKey,providerId,status,attempts,nextAttemptAt,sanitizedError)` — Operator read/retry; worker create/update. Unique idempotency key.
+- `Slot(id,businessId,startsAt,capacity,status)` — Operator read/write; visitor read published availability; worker read.
+- `Appointment(id,slotId,callId,patientContact,status,version,confirmedAt)` — Operator read/cancel; visitor read/create only through valid token. Unique active appointment per lead unless approved otherwise.
+- `ExportBatch(id,businessId,rangeStart,rangeEnd,format,status,rowCount,checksum,createdBy)` — Operator read/create; worker render/update.
+- `AuditEntry(actor,action,resource,timestamp,outcome)` — Operator read; service append. Redact tokens and message payloads.
+
+All entities carry stable IDs, business scope and created/updated timestamps. Foreign keys prevent cross-clinic relationships. Store UTC timestamps plus clinic time zone, and mask contact in exports by default. Exact slot/capacity indexes and retention are implemented after CD-01 to CD-04 close.
 
 ## State flow and invariants
-`missed → message_preview → slot_picked → booked`
 
-Reject actions that do not apply to the current state; use a version/transaction guard on competing mutations. A failed provider action preserves retryable state and visible failure evidence. Finished/approved financial or contractual outputs are versioned rather than silently overwritten. No public publication or irreversible write is triggered merely by displaying a preview.
+`missed → message_approved → message_sent → slot_picked → booked → exported`
+
+- Verified call event/import creates `missed`; duplicate source IDs are ignored without a second lead.
+- Operator approval: `missed → message_approved`; provider acceptance: `message_approved → message_sent`; provider failure: `message_approved → send_failed` with retry back to `message_approved`.
+- Valid slot selection: `message_sent → slot_picked`; stale/conflicting selection returns to available slots.
+- Transactional save: `slot_picked → booked`; cancellation follows the approved rule and releases capacity once.
+- Successful export: `booked → exported`; failed export leaves `booked` and a retryable export.
+
+Reject actions that do not apply to the current state and use a version/transaction guard on competing mutations. Replaying a provider event or message job must not duplicate an external effect. A failed provider action preserves retryable state and visible evidence.
 
 ## Security and privacy model
-- Default single-business scope. Every resource query checks ownership/membership; role checking alone is insufficient. Explicitly public pages expose only publishable fields.
-- Operator authentication: use one maintained auth mechanism with secure sessions/CSRF protection as applicable. If worker-only, restrict OS/service account and configuration access instead. No phone OTP requirement without a real user need.
-- Store secrets on the server/environment; encrypt long-lived provider tokens and rotate on handover. HTTPS; never ship a service key to browser JavaScript.
-- Validate file type/size and identifiers; sanitize rendered rich text; parameterize DB access; rate-limit public entry points; avoid private-network URL fetching and revalidate redirects/DNS for any URL ingestion.
-- Validate provider webhook signature over the required raw payload; reject stale/replayed events when supported; persist before acknowledging when reliable processing requires it.
-- Use test data before production. Agree retention/deletion, access logs, backup retention and third-party processing consent with the client. Do not put original client screenshots/data in public portfolios.
+
+- Single-clinic scope. Every lead, message, slot, appointment and export query checks clinic ownership; public pages expose only the valid booking-token journey.
+- Use maintained operator auth with secure sessions. Visitors receive short-lived signed single-lead tokens; sequential IDs are never authorization. Worker has least privilege and cannot approve messages.
+- Verify webhook signatures over the required raw payload, reject stale/replayed events when supported, and persist before acknowledging. Rate-limit public booking and import endpoints.
+- Store secrets server-side; encrypt long-lived provider tokens and rotate at handover. Validate phone/date/file inputs and sanitize rendered text. Logs/exports redact tokens and unapproved contact fields.
+- Use synthetic callers until the client approves production data, consent, retention and backup. No call audio or clinical content is stored.
 
 ## Product-specific safety / design decisions
-- The preview simulates a missed call. It does not place calls, record audio, or send WhatsApp.
-- No diagnosis or emergency triage.
-- One slot cannot be booked twice.
 
-These are proposed guardrails, not signed ADRs. Full OpenAPI, database DDL, exhaustive state diagrams and vendor-specific code contracts are intentionally deferred until approved scope/provider access.
+- One slot cannot be booked twice; the last-capacity check runs in the booking transaction.
+- No message is marked sent without provider acceptance; worker cannot approve its own message.
+- Provider-denied fallback requires a written decision; simulated success is not acceptance evidence.
+- No diagnosis, emergency triage or clinical-record functionality.
+
+These decisions are recorded with Status, Context, Decision and Consequences in `ADR.md`.

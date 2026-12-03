@@ -1,33 +1,38 @@
 # Testing and acceptance — CallbackDesk
 
-Proposed plan; **no tests have been executed and no acceptance passed**.
+Status: **cases defined; execution not yet recorded**. Use approved synthetic callers/contacts and provider sandbox or explicitly approved test numbers. Every case needs fixture, environment, result, timestamp, reviewer and sanitized evidence.
 
-## Feature traceability
-| Test / requirement | Scenario | Expected evidence |
-|---|---|---|
-| AT-01 / F1 | Show one clinic, its hours, and open slots. A Simulate missed call button creates a lead | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
-| AT-02 / F2 | Show the WhatsApp message that would go to that caller, including the booking link. The preview does not send it | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
-| AT-03 / F3 | Let the visitor pick an open slot on the booking page | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
-| AT-04 / F4 | Save the appointment and show the confirmation text on screen | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
+## Feature acceptance cases
 
-## Domain-specific review
-- Verify the exact sequence `missed → message_preview → slot_picked → booked` on approved fixtures, including a rejected/failed branch; record actual transition guards in implementation tests.
-- Validate the entity relationships in ARCHITECTURE.md: deleting or editing one missed call cannot corrupt related appointment records; archived records follow the agreed retention policy.
-- Review each product-specific constraint below with a named business owner, not only a developer:
-- The preview simulates a missed call. It does not place calls, record audio, or send WhatsApp.
-- No diagnosis or emergency triage.
-- One slot cannot be booked twice.
+| ID | Feature | Pass case | Fail case |
+|---|---|---|---|
+| CD-F1-P / CD-F1-F | Create missed-call lead | **Pass:** a valid signed provider event or approved call-log row creates one lead with normalized contact, source event ID and booking token. | **Fail:** invalid signature, unknown clinic, malformed row or duplicate event is rejected/deduplicated with sanitized evidence; anonymous import is denied. |
+| CD-F2-P / CD-F2-F | Approve/send WhatsApp | **Pass:** the operator approves the exact template/version and the provider accepts one message; provider ID/status is stored and visible. | **Fail:** worker self-approval, unapproved template, expired token, invalid recipient, denied scope, timeout or rate limit leaves `send_failed` and never shows sent. Retry does not duplicate the message. |
+| CD-F3-P / CD-F3-F | Pick conflict-free slot | **Pass:** a valid token sees current slots and selects one; a concurrent request cannot take the same last capacity. | **Fail:** expired/cross-lead token, past slot, unknown clinic or stale capacity is denied and reloads truthful availability; no sequential-ID access to another lead. |
+| CD-F4-P / CD-F4-F | Save appointment/confirmation | **Pass:** one transactional save creates one appointment and on-screen confirmation with clinic, time and reference. | **Fail:** retry/double-click or concurrent confirmation creates only one appointment; failed save leaves capacity consistent; visitor cannot alter another appointment; operator cancellation requires a reason. |
+| CD-F5-P / CD-F5-F | Export appointments | **Pass:** the operator exports the approved date range as CSV/ICS with reference, time, approved resource and masked contact. | **Fail:** empty range is a true empty state; export failure is retryable without changing appointments; visitor/anonymous/cross-clinic export is denied. |
 
-## Automated checks before release
-- Unit: validation boundaries, state guards, deterministic totals/rules and timezone-sensitive dates. Financial units must survive save/read/export without a 100x error.
-- Integration: DB constraints, provider sandbox request/response mapping, denied OAuth scope, timeout/rate limit and expired credentials. No mock-only “production ready” claim.
-- Retry/concurrency: resend one input/event twice, crash after persistence and retry, then prove no duplicate irreversible action. Test concurrent requests to a scarce slot/stock/ticket when applicable.
-- Access control: anonymous user denied on private routes; user A cannot read/update user B objects; operator access cannot disclose secrets. Worker-only configuration permissions tested instead of irrelevant signup tests.
-- Abuse: oversize/malformed upload, injected HTML/script, invalid webhook signature and unsafe URLs where those surfaces exist.
-- End-to-end: approved fixture through F1–F4 to final visible artifact/history; UI loading/empty/error/retry states and keyboard/mobile checks where UI exists.
+## State, provider and concurrency checks
 
-## Operational acceptance
-Deploy staging, run smoke test, restore backup into isolated storage/database and verify one representative record/artifact. Validate error notifications without posting private data. Record tested provider sandbox versus production clearly, with consent for any production test transaction.
+- Verify every transition in `PILOT_SPEC.md` §"State and action rules", including `send_failed`, cancellation and failed-export branches.
+- Replay each provider event twice and confirm one lead/message effect. Persist-before-acknowledge and raw-body signature handling are verified.
+- Simulate provider timeout after acceptance, then retry with the same idempotency key; confirm no duplicate WhatsApp message.
+- Run two concurrent requests for the last slot and confirm one booking only, with the loser receiving a clear availability refresh.
+- Verify booking tokens expire, are scoped to one lead/clinic and cannot be swapped for another appointment.
+
+## Security and operational checks
+
+- Clinic operator cannot read another clinic's leads/appointments; visitor cannot list leads or configuration; worker cannot approve messages.
+- Logs/exports exclude full message payloads, secrets and unapproved contact fields. Webhook signatures, stale events and replay are tested.
+- Staging smoke, backup restore and one representative lead/message/appointment verification are recorded before M3. Provider sandbox versus live test evidence is labelled explicitly.
 
 ## Release gate / evidence register
-No unresolved critical/high security or data-loss defects; business owner approves F1–F4 and exclusions. Record test ID, fixture, environment, result, timestamp, sanitized screenshot/log and reviewer in the actual handover. All current results are **NOT RUN**. Numeric load/accuracy targets require agreed representative samples; no benchmark is invented here.
+
+No unresolved critical/high security, double-booking or data-loss defect is accepted. The business owner approves F1–F5, provider mode, template, slot/cancellation rules and exclusions. All current results are **NOT RUN**.
+
+| Evidence item | Required record |
+|---|---|
+| Test execution | Test ID, fixture ID, environment, provider mode, result, timestamp and reviewer |
+| Provider evidence | Sanitized event ID, template/version, delivery status and retry/idempotency result |
+| Booking evidence | Slot/capacity result, appointment reference and sanitized confirmation |
+| Handover | Accepted limitations, provider owner, retention and client signatory |

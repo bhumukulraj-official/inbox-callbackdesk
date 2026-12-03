@@ -84,7 +84,7 @@
     "revisionsIncluded": null,
     "requiresContract": null,
     "validUntil": null,
-    "excludedScope": "Live phone calls, WhatsApp sending, emergency handling, clinical records, multiple branches. Also excluded: native mobile apps, enterprise multi-tenancy unless explicitly scoped, data migration, 24/7 support, custom hardware, penetration-test certification and full legal/tax compliance certification."
+    "excludedScope": "Voice agent, call recording, live call answering, emergency handling, diagnosis/triage, clinical records and multiple branches. WhatsApp sending is included only through the approved provider path. Also excluded: native mobile apps, enterprise multi-tenancy unless explicitly scoped, data migration, 24/7 support, custom hardware, penetration-test certification and full legal/tax compliance certification."
   },
   "delivery": {
     "status": "not_started",
@@ -100,22 +100,23 @@
       {
         "id": "M2",
         "name": "M2 — reviewable pilot",
-        "evidence": "Demonstrate F1–F4 and failure handling on staging",
+        "evidence": "Demonstrate F1–F5 and failure handling on staging",
         "clientApproval": "Owner reviews artifacts and requests in-scope corrections",
         "status": "pending"
       },
       {
         "id": "M3",
         "name": "M3 — handover",
-        "evidence": "Acceptance tests, repository/export, deployment instructions and restore evidence",
+        "evidence": "Acceptance tests, repository/export, deployment instructions, provider evidence and restore evidence",
         "clientApproval": "Named signatory records final acceptance",
         "status": "pending"
       }
     ],
     "goNoGo": [
-      "The preview simulates a missed call. It does not place calls, record audio, or send WhatsApp.",
-      "No diagnosis or emergency triage.",
-      "One slot cannot be booked twice."
+      "One slot cannot be booked twice; duplicate provider events cannot create duplicate leads/messages.",
+      "No message is marked sent without provider acceptance. Operator approval is required before every send.",
+      "Provider-denied fallback requires a written decision; simulated success is not acceptance evidence.",
+      "No diagnosis, emergency triage or clinical-record claims."
     ],
     "repositoryUrl": null,
     "deploymentUrl": null,

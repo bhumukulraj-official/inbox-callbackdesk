@@ -25,11 +25,17 @@ Quote line items on the studio API use rupees.
 - Payments are separate from the M1–M3 delivery gates.
 
 ## Left out of this price
-Live phone calls, WhatsApp sending, emergency handling, clinical records, multiple branches. Also excluded: native mobile apps, enterprise multi-tenancy unless explicitly scoped, data migration, 24/7 support, custom hardware, penetration-test certification and full legal/tax compliance certification.
+Voice agent, call recording, live call answering, emergency handling, diagnosis/triage, clinical records and multiple branches. WhatsApp sending is included only through the approved provider path. Also excluded: native mobile apps, enterprise multi-tenancy unless explicitly scoped, data migration, 24/7 support, custom hardware, penetration-test certification and full legal/tax compliance certification.
 
 ## Still open before a quote is sent
-- Tax inclusive or exclusive
-- Revisions included
-- Whether a contract signature is required
-- Quote valid-until date
-- Warranty, support, cancellation and IP terms
+
+| Item | Owner | Status | Due gate / build impact |
+|---|---|---|---|
+| CD-01 telephony provider/webhook or approved call-log import | Client owner + provider | Open — blocker | M1; blocks real intake |
+| CD-02 WhatsApp provider, number, template and sandbox/live approval | Client owner + provider | Open — blocker | M1; blocks approved send |
+| CD-03 clinic hours, slot duration/capacity, time zone and cancellation rule | Client owner | Open — blocker | M1; blocks booking |
+| CD-04 consent wording, test contacts and export phone-number rule | Client owner | Open — blocker | M1/M2; blocks send/export privacy acceptance |
+| CD-06 provider-denied fallback and any send re-scope | Studio lead + Client owner | Open — blocker | Before build; no simulated acceptance |
+| CD-07 named acceptance signatory and representative call/slot fixtures | Client owner | Open — blocker | M2/M3; blocks acceptance |
+| CD-05 real intake, approved send and appointment export included at ₹35,000 | Studio lead + Client owner | Resolved for this pilot | Added to PRD/SCOPE; voice agent/recording remain excluded |
+| CD-08 tax inclusive/exclusive, revisions, contract signature, quote validity, warranty, support, cancellation and IP | Studio lead + Client owner | Open — commercial gate | Blocks quote/contract |
