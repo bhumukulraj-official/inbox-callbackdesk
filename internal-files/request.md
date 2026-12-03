@@ -14,13 +14,14 @@ CallbackDesk - Missed-Call Booking for Clinics
 Clinics miss calls while the doctor is in a consult, and the caller never gets a booking link. The original business claims are supplied assumptions, not independently validated market statistics.
 
 ## Build concept
-A simulated missed call shows a WhatsApp booking-link preview, then the visitor books an open slot. No voice agent and no live send.
+one approved missed-call source creates a lead; the operator approves a real WhatsApp booking-link send; the visitor books a conflict-free slot and the clinic exports the appointment.
 
 ## Requirements
-- **F1:** Show one clinic, its hours, and open slots. A Simulate missed call button creates a lead.
-- **F2:** Show the WhatsApp message that would go to that caller, including the booking link. The preview does not send it.
-- **F3:** Let the visitor pick an open slot on the booking page.
-- **F4:** Save the appointment and show the confirmation text on screen.
+- **F1:** Create leads from one approved missed-call provider webhook or approved call-log import, with idempotent source event IDs.
+- **F2:** Render and operator-approve the WhatsApp booking-link message; send through the approved provider sandbox/live path and record delivery/failure.
+- **F3:** Let visitors pick a future, capacity-available slot using a signed single-lead token.
+- **F4:** Save one appointment transactionally, show confirmation and support the approved cancellation rule.
+- **F5:** Export appointments to CSV/ICS for the front desk with masked contact by default.
 
 ## Budget the request would carry
 - Proposed: ₹35,000
