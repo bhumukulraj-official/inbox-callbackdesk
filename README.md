@@ -1,6 +1,6 @@
 # CallbackDesk - Missed-Call Booking for Clinics
 
-- Provisional development budget: **₹30,000** (bounded pilot MVP); within the owner's ₹2,000–₹50,000 range. Tax treatment is unconfirmed.
+- Provisional development budget: **₹35,000** (bounded pilot MVP); within the ₹25,000–₹35,000 project range. Tax treatment is unconfirmed.
 - Intended buyer: Clinic, Salon, Dental Chain. This describes a target persona, not a verified customer.
 - Build concept: A simulated missed call shows a WhatsApp booking-link preview, then the visitor books an open slot. No voice agent and no live send.
 - Client preview: seeded screens cover the pilot. No model API and no live provider account.

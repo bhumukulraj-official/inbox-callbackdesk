@@ -1,6 +1,6 @@
 # Product requirements — CallbackDesk
 
-Status: approved for build. Budget envelope: ₹30,000.
+Status: approved for build. Budget envelope: ₹35,000.
 
 ## Business problem
 Clinics miss calls while the doctor is in a consult, and the caller never gets a booking link. The original business claims are supplied assumptions, not independently validated market statistics.

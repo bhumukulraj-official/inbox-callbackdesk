@@ -23,8 +23,8 @@ A simulated missed call shows a WhatsApp booking-link preview, then the visitor 
 - **F4:** Save the appointment and show the confirmation text on screen.
 
 ## Budget the request would carry
-- Proposed: ₹30,000
-- Same amount in paise for `POST /requests`: 3000000
+- Proposed: ₹35,000
+- Same amount in paise for `POST /requests`: 3500000
 - Currency: INR
 - Flexible: no, until a client negotiates
 - Deadline: not set
